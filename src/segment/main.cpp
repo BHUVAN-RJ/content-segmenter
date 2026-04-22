@@ -9,6 +9,7 @@ extern "C"
 
 #include "Analyzer.hpp"
 #include "Scdet.hpp"
+#include "LocalHistCmp.hpp"
 
 using namespace std;
 using namespace filesystem;
@@ -45,7 +46,7 @@ int main(int argc, char *argv[])
   }
   else if (strcmp(argv[2], "local_hist_cmp") == 0)
   {
-    // TODO
+    analyzer = new LocalHistCmp(codec_context->width, codec_context->height, codec_context->pix_fmt, video_stream->time_base);
   }
 
   vector<long> segment_ends;
@@ -60,7 +61,7 @@ int main(int argc, char *argv[])
     while (avcodec_receive_frame(codec_context, frame) == 0)
     {
       long segment_end = lround(1. * frame->pts * video_stream->time_base.num / video_stream->time_base.den);
-      if (analyzer->process_frame(frame))
+      if (analyzer->process_frame(frame) && (segment_ends.empty() || segment_end != segment_ends.back()))
       {
         segment_ends.push_back(segment_end);
       }

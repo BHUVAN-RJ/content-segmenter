@@ -1,3 +1,6 @@
 .DS_Store
 /install/
 /.vscode/
+*.o
+/src/segment/segment
+*.seg

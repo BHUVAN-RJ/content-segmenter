@@ -13,11 +13,11 @@ class Scdet : public Analyzer
 public:
   Scdet(int width,
         int height,
-        AVPixelFormat pix_fmt,
+        AVPixelFormat pixel_format,
         AVRational time_base,
         AVRational frame_rate,
-        AVColorSpace colorspace,
-        AVColorRange range,
+        AVColorSpace color_space,
+        AVColorRange color_range,
         AVAlphaMode alpha_mode,
         AVRational pixel_aspect);
 
