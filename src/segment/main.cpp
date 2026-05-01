@@ -50,7 +50,7 @@ int main(int argc, char *argv[])
     analyzer = new LocalHistCmp(codec_context->width, codec_context->height, codec_context->pix_fmt, video_stream->time_base);
   }
 
-  vector<int64_t> segment_ends;
+  vector<int64_t> segment_starts(1, 0);
   while (av_read_frame(format_context, packet) == 0)
   {
     if (packet->stream_index != video_stream_index)
@@ -61,10 +61,17 @@ int main(int argc, char *argv[])
     avcodec_send_packet(codec_context, packet);
     while (avcodec_receive_frame(codec_context, frame) == 0)
     {
-      int64_t segment_end = llround(1. * frame->pts * video_stream->time_base.num / video_stream->time_base.den);
-      if (analyzer->process_frame(frame) && (segment_ends.empty() || segment_end != segment_ends.back()))
+      int64_t segment_start = llround(1. * frame->pts * video_stream->time_base.num / video_stream->time_base.den);
+      if (analyzer->process_frame(frame))
       {
-        segment_ends.push_back(segment_end);
+        if (segment_start - segment_starts.back() <= 1)
+        {
+          segment_starts.back() = segment_start;
+        }
+        else
+        {
+          segment_starts.push_back(segment_start);
+        }
       }
     }
 
@@ -80,19 +87,19 @@ int main(int argc, char *argv[])
   video_seg_file << "  duration_seconds: " << video_duration << ",\n";
   video_seg_file << "  width: " << codec_context->width << ",\n";
   video_seg_file << "  height: " << codec_context->height << ",\n";
-  if (segment_ends.size() == 0)
+  if (segment_starts.size() == 0)
   {
     video_seg_file << "  segments: []\n";
   }
   else
   {
     video_seg_file << "  segments: [\n";
-    for (int i = 0; i < segment_ends.size(); i++)
+    for (int i = 0; i < segment_starts.size(); i++)
     {
       video_seg_file << "    {\n";
-      int64_t segment_end = segment_ends[i];
-      video_seg_file << "      end_seconds: " << segment_end << "\n";
-      video_seg_file << "    }" << (i < segment_ends.size() - 1 ? ",\n" : "\n");
+      int64_t segment_start = segment_starts[i];
+      video_seg_file << "      start_seconds: " << segment_start << "\n";
+      video_seg_file << "    }" << (i < segment_starts.size() - 1 ? ",\n" : "\n");
     }
     video_seg_file << "  ]\n";
   }
