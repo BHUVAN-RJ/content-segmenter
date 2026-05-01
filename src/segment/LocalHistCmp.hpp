@@ -8,6 +8,8 @@ extern "C"
 
 #include "Analyzer.hpp"
 
+constexpr int BLOCKS_PER_DIM = 4;
+
 class LocalHistCmp : public Analyzer
 {
 public:
@@ -21,4 +23,6 @@ private:
   SwsContext *sws_context;
   AVRational time_base;
   unsigned long long ***prev_hists = nullptr;
+
+  double chi_squared_test(unsigned long long ***e, unsigned long long o[BLOCKS_PER_DIM * BLOCKS_PER_DIM][3][256]);
 };

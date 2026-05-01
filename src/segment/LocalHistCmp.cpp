@@ -11,8 +11,7 @@ extern "C"
 
 using namespace std;
 
-constexpr int BLOCKS_PER_DIM = 4;
-constexpr double THRESHOLD = 100;
+constexpr double THRESHOLD = 5;
 
 LocalHistCmp::LocalHistCmp(int width, int height, AVPixelFormat src_format, AVRational time_base) : time_base(time_base)
 {
@@ -96,19 +95,7 @@ bool LocalHistCmp::process_frame(AVFrame *frame)
   }
   else
   {
-    double score = 0;
-    for (int i = 0; i < BLOCKS_PER_DIM * BLOCKS_PER_DIM; i++)
-    {
-      for (int c = 0; c < 3; c++)
-      {
-        for (int j = 0; j < 256; j++)
-        {
-          score += max(prev_hists[i][c][j], hists[i][c][j]) - min(prev_hists[i][c][j], hists[i][c][j]);
-        }
-      }
-    }
-    score /= BLOCKS_PER_DIM * BLOCKS_PER_DIM * 3 * 256;
-
+    double score = chi_squared_test(prev_hists, hists);
     if (score > THRESHOLD)
     {
       double time = 1. * frame->pts * time_base.num / time_base.den;
@@ -130,4 +117,28 @@ bool LocalHistCmp::process_frame(AVFrame *frame)
   }
 
   return is_scene_change;
+}
+
+double LocalHistCmp::chi_squared_test(unsigned long long ***e, unsigned long long o[BLOCKS_PER_DIM * BLOCKS_PER_DIM][3][256])
+{
+  double score = 0;
+  for (int i = 0; i < BLOCKS_PER_DIM * BLOCKS_PER_DIM; i++)
+  {
+    for (int c = 0; c < 3; c++)
+    {
+      for (int j = 0; j < 256; j++)
+      {
+        if (e[i][c][j] + o[i][c][j] == 0)
+        {
+          continue;
+        }
+
+        unsigned long long abs_diff = max(e[i][c][j], o[i][c][j]) - min(e[i][c][j], o[i][c][j]);
+        score += 1. * abs_diff * abs_diff / (e[i][c][j] + o[i][c][j]);
+      }
+    }
+  }
+  score /= sws_context->dst_w * sws_context->dst_h;
+
+  return score;
 }
