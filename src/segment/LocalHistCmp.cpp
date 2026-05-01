@@ -5,6 +5,7 @@ extern "C"
 }
 
 #include <iostream>
+#include <cstdint>
 
 #include "LocalHistCmp.hpp"
 
@@ -53,7 +54,7 @@ bool LocalHistCmp::process_frame(AVFrame *frame)
 
   int block_width = lroundf(ceilf(1.f * gbr_frame->width / BLOCKS_PER_DIM));
   int block_height = lroundf(ceilf(1.f * gbr_frame->height / BLOCKS_PER_DIM));
-  long hists[BLOCKS_PER_DIM * BLOCKS_PER_DIM][3][256]{};
+  unsigned long long hists[BLOCKS_PER_DIM * BLOCKS_PER_DIM][3][256]{};
   for (int i = 0; i < BLOCKS_PER_DIM; i++)
   {
     for (int j = 0; j < BLOCKS_PER_DIM; j++)
@@ -69,7 +70,7 @@ bool LocalHistCmp::process_frame(AVFrame *frame)
               continue;
             }
 
-            unsigned char value = gbr_frame->data[c][y * gbr_frame->linesize[c] + x];
+            uint8_t value = gbr_frame->data[c][y * gbr_frame->linesize[c] + x];
             hists[i * BLOCKS_PER_DIM + j][c][value]++;
           }
         }
@@ -83,13 +84,13 @@ bool LocalHistCmp::process_frame(AVFrame *frame)
 
   if (prev_hists == nullptr)
   {
-    prev_hists = new long **[BLOCKS_PER_DIM * BLOCKS_PER_DIM];
+    prev_hists = new unsigned long long **[BLOCKS_PER_DIM * BLOCKS_PER_DIM];
     for (int i = 0; i < BLOCKS_PER_DIM * BLOCKS_PER_DIM; i++)
     {
-      prev_hists[i] = new long *[3];
+      prev_hists[i] = new unsigned long long *[3];
       for (int c = 0; c < 3; c++)
       {
-        prev_hists[i][c] = new long[256];
+        prev_hists[i][c] = new unsigned long long[256];
       }
     }
   }
@@ -102,7 +103,7 @@ bool LocalHistCmp::process_frame(AVFrame *frame)
       {
         for (int j = 0; j < 256; j++)
         {
-          score += abs(prev_hists[i][c][j] - hists[i][c][j]);
+          score += max(prev_hists[i][c][j], hists[i][c][j]) - min(prev_hists[i][c][j], hists[i][c][j]);
         }
       }
     }

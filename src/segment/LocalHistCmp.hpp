@@ -20,5 +20,5 @@ public:
 private:
   SwsContext *sws_context;
   AVRational time_base;
-  long ***prev_hists = nullptr;
+  unsigned long long ***prev_hists = nullptr;
 };

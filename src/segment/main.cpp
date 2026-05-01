@@ -6,6 +6,7 @@ extern "C"
 
 #include <filesystem>
 #include <fstream>
+#include <cstdint>
 
 #include "Analyzer.hpp"
 #include "Scdet.hpp"
@@ -49,7 +50,7 @@ int main(int argc, char *argv[])
     analyzer = new LocalHistCmp(codec_context->width, codec_context->height, codec_context->pix_fmt, video_stream->time_base);
   }
 
-  vector<long> segment_ends;
+  vector<int64_t> segment_ends;
   while (av_read_frame(format_context, packet) == 0)
   {
     if (packet->stream_index != video_stream_index)
@@ -60,7 +61,7 @@ int main(int argc, char *argv[])
     avcodec_send_packet(codec_context, packet);
     while (avcodec_receive_frame(codec_context, frame) == 0)
     {
-      long segment_end = lround(1. * frame->pts * video_stream->time_base.num / video_stream->time_base.den);
+      int64_t segment_end = llround(1. * frame->pts * video_stream->time_base.num / video_stream->time_base.den);
       if (analyzer->process_frame(frame) && (segment_ends.empty() || segment_end != segment_ends.back()))
       {
         segment_ends.push_back(segment_end);
@@ -75,7 +76,7 @@ int main(int argc, char *argv[])
   ofstream video_seg_file(video_path.replace_extension("seg"));
   video_seg_file << "{\n";
   video_seg_file << "  name: " << video_name << ",\n";
-  long video_duration = lround(1. * video_stream->duration * video_stream->time_base.num / video_stream->time_base.den);
+  int64_t video_duration = llround(1. * video_stream->duration * video_stream->time_base.num / video_stream->time_base.den);
   video_seg_file << "  duration_seconds: " << video_duration << ",\n";
   video_seg_file << "  width: " << codec_context->width << ",\n";
   video_seg_file << "  height: " << codec_context->height << ",\n";
@@ -89,7 +90,7 @@ int main(int argc, char *argv[])
     for (int i = 0; i < segment_ends.size(); i++)
     {
       video_seg_file << "    {\n";
-      long segment_end = segment_ends[i];
+      int64_t segment_end = segment_ends[i];
       video_seg_file << "      end_seconds: " << segment_end << "\n";
       video_seg_file << "    }" << (i < segment_ends.size() - 1 ? ",\n" : "\n");
     }
