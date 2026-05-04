@@ -6,23 +6,50 @@ extern "C"
 #include <libswscale/swscale.h>
 }
 
-#include "Analyzer.hpp"
+#include <vector>
+#include <cstdint>
+
+using namespace std;
 
 constexpr int BLOCKS_PER_DIM = 4;
 
-class LocalHistCmp : public Analyzer
+enum class Category
+{
+  CONTENT,
+  NON_CONTENT
+};
+
+struct Segment
+{
+  int64_t start_seconds;
+  Category category;
+};
+
+struct SegmentData
+{
+  unsigned long long hist_sums[BLOCKS_PER_DIM * BLOCKS_PER_DIM][3][256]{};
+  int frames = 0;
+  int64_t start_pts;
+};
+
+class LocalHistCmp
 {
 public:
   LocalHistCmp(int width, int height, AVPixelFormat src_format, AVRational time_base);
 
-  ~LocalHistCmp() override;
+  ~LocalHistCmp();
 
-  bool process_frame(AVFrame *frame) override;
+  void process_frame(AVFrame *frame);
+  vector<Segment> finish_segmentation();
 
 private:
   SwsContext *sws_context;
   AVRational time_base;
-  unsigned long long ***prev_hists = nullptr;
+  unsigned long long prev_hists[BLOCKS_PER_DIM * BLOCKS_PER_DIM][3][256];
+  unsigned long long hist_sums[BLOCKS_PER_DIM * BLOCKS_PER_DIM][3][256]{};
+  int frames = 0;
+  vector<SegmentData> segment_data;
 
-  double chi_squared_test(unsigned long long ***e, unsigned long long o[BLOCKS_PER_DIM * BLOCKS_PER_DIM][3][256]);
+  bool chi_squared_test(unsigned long long e[BLOCKS_PER_DIM * BLOCKS_PER_DIM][3][256],
+                        unsigned long long o[BLOCKS_PER_DIM * BLOCKS_PER_DIM][3][256]);
 };

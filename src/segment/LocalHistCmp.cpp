@@ -6,6 +6,7 @@ extern "C"
 
 #include <iostream>
 #include <cstdint>
+#include <vector>
 
 #include "LocalHistCmp.hpp"
 
@@ -30,22 +31,9 @@ LocalHistCmp::LocalHistCmp(int width, int height, AVPixelFormat src_format, AVRa
 LocalHistCmp::~LocalHistCmp()
 {
   sws_freeContext(sws_context);
-
-  if (prev_hists != nullptr)
-  {
-    for (int i = 0; i < BLOCKS_PER_DIM * BLOCKS_PER_DIM; i++)
-    {
-      for (int c = 0; c < 3; c++)
-      {
-        delete[] prev_hists[i][c];
-      }
-      delete[] prev_hists[i];
-    }
-    delete[] prev_hists;
-  }
 }
 
-bool LocalHistCmp::process_frame(AVFrame *frame)
+void LocalHistCmp::process_frame(AVFrame *frame)
 {
   AVFrame *gbr_frame = av_frame_alloc();
 
@@ -79,30 +67,15 @@ bool LocalHistCmp::process_frame(AVFrame *frame)
 
   av_frame_free(&gbr_frame);
 
-  bool is_scene_change = false;
-
-  if (prev_hists == nullptr)
+  if (frames == 0 || chi_squared_test(prev_hists, hists))
   {
-    prev_hists = new unsigned long long **[BLOCKS_PER_DIM * BLOCKS_PER_DIM];
-    for (int i = 0; i < BLOCKS_PER_DIM * BLOCKS_PER_DIM; i++)
+    if (frames == 0 || frame->pts - segment_data.back().start_pts > 1. * time_base.den / time_base.num)
     {
-      prev_hists[i] = new unsigned long long *[3];
-      for (int c = 0; c < 3; c++)
-      {
-        prev_hists[i][c] = new unsigned long long[256];
-      }
+      segment_data.emplace_back();
     }
-  }
-  else
-  {
-    double score = chi_squared_test(prev_hists, hists);
-    if (score > THRESHOLD)
-    {
-      double time = 1. * frame->pts * time_base.num / time_base.den;
-      cout << "Score: " << score << ", time: " << time << endl;
+    segment_data.back().start_pts = frame->pts;
 
-      is_scene_change = true;
-    }
+    cout << "Frame: " << frames << ", time (s): " << 1. * frame->pts * time_base.num / time_base.den << endl;
   }
 
   for (int i = 0; i < BLOCKS_PER_DIM * BLOCKS_PER_DIM; i++)
@@ -112,14 +85,31 @@ bool LocalHistCmp::process_frame(AVFrame *frame)
       for (int j = 0; j < 256; j++)
       {
         prev_hists[i][c][j] = hists[i][c][j];
+        hist_sums[i][c][j] += hists[i][c][j];
+        segment_data.back().hist_sums[i][c][j] += hists[i][c][j];
       }
     }
   }
 
-  return is_scene_change;
+  frames++;
+  segment_data.back().frames++;
 }
 
-double LocalHistCmp::chi_squared_test(unsigned long long ***e, unsigned long long o[BLOCKS_PER_DIM * BLOCKS_PER_DIM][3][256])
+vector<Segment> LocalHistCmp::finish_segmentation()
+{
+  vector<Segment> segments;
+  for (SegmentData sd : segment_data)
+  {
+    segments.emplace_back();
+    segments.back().start_seconds = llround(1. * sd.start_pts * time_base.num / time_base.den);
+    // TODO: category
+  }
+
+  return segments;
+}
+
+bool LocalHistCmp::chi_squared_test(unsigned long long e[BLOCKS_PER_DIM * BLOCKS_PER_DIM][3][256],
+                                    unsigned long long o[BLOCKS_PER_DIM * BLOCKS_PER_DIM][3][256])
 {
   double score = 0;
   for (int i = 0; i < BLOCKS_PER_DIM * BLOCKS_PER_DIM; i++)
@@ -140,5 +130,5 @@ double LocalHistCmp::chi_squared_test(unsigned long long ***e, unsigned long lon
   }
   score /= sws_context->dst_w * sws_context->dst_h;
 
-  return score;
+  return score > THRESHOLD;
 }
