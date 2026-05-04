@@ -65,7 +65,7 @@ int main(int argc, char *argv[])
   {
     video_seg_file << "    {\n";
     video_seg_file << "      start_seconds: " << segments[i].start_seconds << "\n";
-    // TODO: category
+    video_seg_file << "      category: " << to_string(segments[i].category) << "\n";
     video_seg_file << "    }" << (i < segments.size() - 1 ? ",\n" : "\n");
   }
   video_seg_file << "  ]\n";

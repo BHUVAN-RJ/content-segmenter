@@ -19,6 +19,8 @@ enum class Category
   NON_CONTENT
 };
 
+string to_string(Category category);
+
 struct Segment
 {
   int64_t start_seconds;
@@ -51,5 +53,9 @@ private:
   vector<SegmentData> segment_data;
 
   bool chi_squared_test(unsigned long long e[BLOCKS_PER_DIM * BLOCKS_PER_DIM][3][256],
-                        unsigned long long o[BLOCKS_PER_DIM * BLOCKS_PER_DIM][3][256]);
+                        unsigned long long o[BLOCKS_PER_DIM * BLOCKS_PER_DIM][3][256],
+                        double threshold);
+  void calculate_hist_avgs(int count,
+                           unsigned long long in[BLOCKS_PER_DIM * BLOCKS_PER_DIM][3][256],
+                           unsigned long long out[BLOCKS_PER_DIM * BLOCKS_PER_DIM][3][256]);
 };

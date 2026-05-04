@@ -12,7 +12,23 @@ extern "C"
 
 using namespace std;
 
-constexpr double THRESHOLD = 5;
+constexpr double SEGMENT_THRESHOLD = 5;
+constexpr double CATEGORY_THRESHOLD = 2;
+
+string to_string(Category category)
+{
+  switch (category)
+  {
+  case Category::CONTENT:
+  {
+    return "CONTENT";
+  }
+  case Category::NON_CONTENT:
+  {
+    return "NON_CONTENT";
+  }
+  }
+}
 
 LocalHistCmp::LocalHistCmp(int width, int height, AVPixelFormat src_format, AVRational time_base) : time_base(time_base)
 {
@@ -67,7 +83,7 @@ void LocalHistCmp::process_frame(AVFrame *frame)
 
   av_frame_free(&gbr_frame);
 
-  if (frames == 0 || chi_squared_test(prev_hists, hists))
+  if (frames == 0 || chi_squared_test(prev_hists, hists, SEGMENT_THRESHOLD))
   {
     if (frames == 0 || frame->pts - segment_data.back().start_pts > 1. * time_base.den / time_base.num)
     {
@@ -98,18 +114,30 @@ void LocalHistCmp::process_frame(AVFrame *frame)
 vector<Segment> LocalHistCmp::finish_segmentation()
 {
   vector<Segment> segments;
+  unsigned long long overall_hist_avgs[BLOCKS_PER_DIM * BLOCKS_PER_DIM][3][256];
+  unsigned long long segment_hist_avgs[BLOCKS_PER_DIM * BLOCKS_PER_DIM][3][256];
+  calculate_hist_avgs(frames, hist_sums, overall_hist_avgs);
   for (SegmentData sd : segment_data)
   {
     segments.emplace_back();
     segments.back().start_seconds = llround(1. * sd.start_pts * time_base.num / time_base.den);
-    // TODO: category
+    calculate_hist_avgs(sd.frames, sd.hist_sums, segment_hist_avgs);
+    if (!chi_squared_test(overall_hist_avgs, segment_hist_avgs, CATEGORY_THRESHOLD))
+    {
+      segments.back().category = Category::CONTENT;
+    }
+    else
+    {
+      segments.back().category = Category::NON_CONTENT;
+    }
   }
 
   return segments;
 }
 
 bool LocalHistCmp::chi_squared_test(unsigned long long e[BLOCKS_PER_DIM * BLOCKS_PER_DIM][3][256],
-                                    unsigned long long o[BLOCKS_PER_DIM * BLOCKS_PER_DIM][3][256])
+                                    unsigned long long o[BLOCKS_PER_DIM * BLOCKS_PER_DIM][3][256],
+                                    double threshold)
 {
   double score = 0;
   for (int i = 0; i < BLOCKS_PER_DIM * BLOCKS_PER_DIM; i++)
@@ -130,5 +158,21 @@ bool LocalHistCmp::chi_squared_test(unsigned long long e[BLOCKS_PER_DIM * BLOCKS
   }
   score /= sws_context->dst_w * sws_context->dst_h;
 
-  return score > THRESHOLD;
+  return score > threshold;
+}
+
+void LocalHistCmp::calculate_hist_avgs(int count,
+                                       unsigned long long in[BLOCKS_PER_DIM * BLOCKS_PER_DIM][3][256],
+                                       unsigned long long out[BLOCKS_PER_DIM * BLOCKS_PER_DIM][3][256])
+{
+  for (int i = 0; i < BLOCKS_PER_DIM * BLOCKS_PER_DIM; i++)
+  {
+    for (int c = 0; c < 3; c++)
+    {
+      for (int j = 0; j < 256; j++)
+      {
+        out[i][c][j] = llround(1. * in[i][c][j] / count);
+      }
+    }
+  }
 }
