@@ -1,0 +1,143 @@
+#include <QApplication>
+#include <QMainWindow>
+#include <QMediaPlayer>
+#include <QVideoWidget>
+#include <QPushButton>
+#include <QSlider>
+#include <QLabel>
+#include <QVBoxLayout>
+#include <QHBoxLayout>
+#include <QFileDialog>
+#include <QAudioOutput>
+
+
+int main(int argc, char* argv[]){
+    QApplication app(argc, argv);
+    
+    QMainWindow window;
+
+
+
+    
+    QWidget* central = new QWidget;
+    QHBoxLayout* rootLayout = new QHBoxLayout(central);
+
+    QWidget* leftPanel = new QWidget;
+    QVBoxLayout* layout = new QVBoxLayout(leftPanel);
+
+    QWidget* sidebar = new QWidget;
+    sidebar->setFixedWidth(200);
+
+    rootLayout->addWidget(leftPanel,1);
+    rootLayout->addWidget(sidebar);
+
+
+    QVideoWidget* videoWidget = new QVideoWidget();
+    layout->addWidget(videoWidget, 1);
+
+    QWidget* segBar = new QWidget;
+    segBar->setFixedHeight(40);
+    layout->addWidget(segBar);
+
+    QMediaPlayer* player = new QMediaPlayer();
+    QAudioOutput* audio = new QAudioOutput();
+
+
+
+    player->setVideoOutput(videoWidget);
+    player->setAudioOutput(audio);
+
+    //player->setSource(QUrl::fromLocalFile("videos_with_ads/test_001.mp4"));
+
+    //! Controls panel
+
+    //? play-pause button
+    QPushButton* playPauseButton = new QPushButton("Play");
+    QObject::connect(playPauseButton, &QPushButton::clicked, [&]() {
+        if(player->playbackState() == QMediaPlayer::PlayingState){
+            playPauseButton->setText("Play");
+            player->pause();
+        }
+        else{
+            playPauseButton->setText("Pause");
+            player->play();
+        }
+    });
+    //layout->addWidget(playPauseButton);
+
+    //? openFileButton
+    QPushButton* openFileButton = new QPushButton("Open File");
+    QObject::connect(openFileButton, &QPushButton::clicked, [&](){
+        QString filePath = QFileDialog::getOpenFileName(
+            &window,
+            "Open Video",
+            "",
+            "Video Files (*.mp4 *.mkv *.avi)"
+        );
+        if (!filePath.isEmpty()){
+            player->setSource(QUrl::fromLocalFile(filePath)); 
+            player->play();
+            playPauseButton->setText("Pause"); 
+        }
+    });
+
+    //? timelabel
+    QLabel* timeLabel = new QLabel();
+    timeLabel->setText("0:00/0:00");
+
+    //? volume slider
+    QSlider* volumeSlider = new QSlider(Qt::Horizontal);
+    volumeSlider->setValue(70);
+    audio->setVolume(0.7);
+    volumeSlider->setRange(0,100);
+    //volumeSlider->setFixedWidth();
+    QObject::connect(volumeSlider, &QSlider::valueChanged, [&](int value){
+        audio->setVolume((float)value/100);
+    });
+
+    //! video seek slider
+    QSlider* seekSlider = new QSlider(Qt::Horizontal);
+    seekSlider->setRange(0,0);
+    QObject::connect(player, &QMediaPlayer::durationChanged, [&](qint64 duration){
+        seekSlider->setRange(0,duration);
+    });
+
+    auto formatTime = [](qint64 value) -> QString{
+        int sec = value/1000;
+        return QString("%1:%2:%3")
+        .arg(sec/3600)
+        .arg(sec%3600 / 60, 2, 10, QChar('0'))
+        .arg(sec%60,2,10,QChar('0'));
+    };
+    
+    QObject::connect(player, &QMediaPlayer::positionChanged, [&](qint64 position){
+        if(!seekSlider->isSliderDown()){
+            seekSlider->setValue(position);
+            timeLabel->setText(formatTime(position) + " / " + formatTime(player->duration()));
+        }
+    });
+
+    QObject::connect(seekSlider, &QSlider::sliderMoved, [&](int value){
+        player->setPosition(value);
+    });
+
+    QObject::connect(seekSlider, &QSlider::sliderReleased, [&](){
+        player->setPosition(seekSlider->value());
+    });
+    //
+    QHBoxLayout* controlsRow = new QHBoxLayout();
+    layout->addWidget(seekSlider);
+    layout->addLayout(controlsRow);
+    controlsRow->addWidget(openFileButton);
+    controlsRow->addWidget(playPauseButton);
+    controlsRow->addStretch();
+    controlsRow->addWidget(timeLabel);
+    controlsRow->addStretch();
+    controlsRow->addWidget(volumeSlider);
+    
+
+    window.setCentralWidget(central);
+    window.resize(1024,640);
+    window.show();
+    return app.exec();
+}
