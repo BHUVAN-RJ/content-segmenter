@@ -48,7 +48,7 @@ inline std::vector<Segment> load(const QString& videoPath){
         else if(line.contains("category") && !segments.empty()){
             int colon = line.trimmed().indexOf(':');
             QString val = line.trimmed().mid(colon+1);
-            val = val.replace(",", "").toUpper();
+            val = val.replace(",", "").trimmed().toUpper();
             if(val == "CONTENT"){
                 segments.back().type = SegmentType::content;
             }

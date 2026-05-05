@@ -9,9 +9,15 @@
 #include <QHBoxLayout>
 #include <QFileDialog>
 #include <QAudioOutput>
-
+#include <QTimer>
+#include <vector>
+#include "SegLoader.h"
+#include "TimelineBar.h"
+ 
 
 int main(int argc, char* argv[]){
+    std::vector<Segment> segments;
+
     QApplication app(argc, argv);
     
     QMainWindow window;
@@ -35,9 +41,9 @@ int main(int argc, char* argv[]){
     QVideoWidget* videoWidget = new QVideoWidget();
     layout->addWidget(videoWidget, 1);
 
-    QWidget* segBar = new QWidget;
-    segBar->setFixedHeight(40);
-    layout->addWidget(segBar);
+    TimelineBar* timelineBar = new TimelineBar;
+    timelineBar->setFixedHeight(40);
+    layout->addWidget(timelineBar);
 
     QMediaPlayer* player = new QMediaPlayer();
     QAudioOutput* audio = new QAudioOutput();
@@ -46,6 +52,13 @@ int main(int argc, char* argv[]){
 
     player->setVideoOutput(videoWidget);
     player->setAudioOutput(audio);
+    QObject::connect(player, &QMediaPlayer::positionChanged, [&](qint64 sec){
+        timelineBar->setPlayhead((double) sec/1000);
+    });
+
+    QObject::connect(timelineBar, &TimelineBar::seekRequested, [&](double sec){
+        player->setPosition((qint64) sec*1000);
+    });
 
     //player->setSource(QUrl::fromLocalFile("videos_with_ads/test_001.mp4"));
 
@@ -77,6 +90,14 @@ int main(int argc, char* argv[]){
         if (!filePath.isEmpty()){
             player->setSource(QUrl::fromLocalFile(filePath)); 
             player->play();
+            segments = SegLoader::load(filePath);
+            if(!segments.empty()){
+                timelineBar->setSegments(segments, segments.back().end_sec);
+            }
+            else{
+                timelineBar->setSegments(segments, 0.0);
+            }
+            
             playPauseButton->setText("Pause"); 
         }
     });
