@@ -60,6 +60,26 @@ int main(int argc, char* argv[]){
         player->setPosition((qint64) sec*1000);
     });
 
+    QTimer* skipTimer = new QTimer();
+    skipTimer->setInterval(200);
+    QObject::connect(skipTimer, &QTimer::timeout, [&](){
+        if(segments.empty()){
+            return;
+        }
+        double currPosition = player->position() / 1000;
+        for(auto& segment : segments){
+            if(!segment.enabled && currPosition >= segment.start_sec && currPosition < segment.end_sec){
+                player->setPosition((qint64) (segment.end_sec*1000)+1000);
+                player->play();
+                break;
+            }
+        }
+
+    });
+    skipTimer->start();
+
+
+
     //player->setSource(QUrl::fromLocalFile("videos_with_ads/test_001.mp4"));
 
     //! Controls panel
@@ -76,7 +96,7 @@ int main(int argc, char* argv[]){
             player->play();
         }
     });
-    //layout->addWidget(playPauseButton);
+    
 
     //? openFileButton
     QPushButton* openFileButton = new QPushButton("Open File");
@@ -99,6 +119,29 @@ int main(int argc, char* argv[]){
             }
             
             playPauseButton->setText("Pause"); 
+        }
+    });
+
+    bool skipNonContent = false;
+    QPushButton* skipAdsButton = new QPushButton("Skip non-content");
+    QObject::connect(skipAdsButton, &QPushButton::clicked, [&](){
+        for(auto& segment : segments){
+            if(segment.type == SegmentType::non_content){
+                if(segment.enabled){
+                    segment.enabled = false;
+                }
+                else{
+                    segment.enabled = true;
+                }
+            }
+        }
+        if(!skipNonContent){
+            skipNonContent = true;
+            skipAdsButton->setText("Un-skip non-content");
+        }
+        else{
+            skipNonContent = false;
+            skipAdsButton->setText("Skip non-content");  
         }
     });
 
@@ -151,6 +194,7 @@ int main(int argc, char* argv[]){
     layout->addLayout(controlsRow);
     controlsRow->addWidget(openFileButton);
     controlsRow->addWidget(playPauseButton);
+    controlsRow->addWidget(skipAdsButton);
     controlsRow->addStretch();
     controlsRow->addWidget(timeLabel);
     controlsRow->addStretch();
