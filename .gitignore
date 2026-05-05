@@ -1,10 +1,2 @@
-video_info/
-videos_with_ads/
 build/
-.vscode/
-QT_REFERENCE.md
-setup.md
-Project_Spring2026.pdf
-CMakeLists.txt
-CMakePresets.json
-test_001.seg
+reference_material/
