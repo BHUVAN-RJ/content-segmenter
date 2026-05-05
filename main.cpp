@@ -11,6 +11,7 @@
 #include <QAudioOutput>
 #include <QTimer>
 #include <vector>
+#include <QListWidget>
 #include "SegLoader.h"
 #include "TimelineBar.h"
  
@@ -31,7 +32,7 @@ int main(int argc, char* argv[]){
     QWidget* leftPanel = new QWidget;
     QVBoxLayout* layout = new QVBoxLayout(leftPanel);
 
-    QWidget* sidebar = new QWidget;
+    QListWidget* sidebar = new QListWidget;
     sidebar->setFixedWidth(200);
 
     rootLayout->addWidget(leftPanel,1);
@@ -83,6 +84,13 @@ int main(int argc, char* argv[]){
     //player->setSource(QUrl::fromLocalFile("videos_with_ads/test_001.mp4"));
 
     //! Controls panel
+    auto formatTime = [](qint64 value) -> QString{
+        int sec = value/1000;
+        return QString("%1:%2:%3")
+        .arg(sec/3600)
+        .arg(sec%3600 / 60, 2, 10, QChar('0'))
+        .arg(sec%60,2,10,QChar('0'));
+    };
 
     //? play-pause button
     QPushButton* playPauseButton = new QPushButton("Play");
@@ -117,8 +125,19 @@ int main(int argc, char* argv[]){
             else{
                 timelineBar->setSegments(segments, 0.0);
             }
-            
             playPauseButton->setText("Pause"); 
+
+            sidebar->clear();
+            for(auto& segment : segments){
+                if(segment.type == SegmentType::non_content){
+                    sidebar->addItem("Non-content " + formatTime((qint64) segment.start_sec * 1000));
+                }
+                else{
+                    sidebar->addItem("Content "+formatTime((qint64) segment.start_sec * 1000));
+                }
+                
+            }
+
         }
     });
 
@@ -165,14 +184,6 @@ int main(int argc, char* argv[]){
     QObject::connect(player, &QMediaPlayer::durationChanged, [&](qint64 duration){
         seekSlider->setRange(0,duration);
     });
-
-    auto formatTime = [](qint64 value) -> QString{
-        int sec = value/1000;
-        return QString("%1:%2:%3")
-        .arg(sec/3600)
-        .arg(sec%3600 / 60, 2, 10, QChar('0'))
-        .arg(sec%60,2,10,QChar('0'));
-    };
     
     QObject::connect(player, &QMediaPlayer::positionChanged, [&](qint64 position){
         if(!seekSlider->isSliderDown()){
