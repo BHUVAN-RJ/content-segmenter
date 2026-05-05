@@ -189,6 +189,14 @@ int main(int argc, char* argv[]){
         if(!seekSlider->isSliderDown()){
             seekSlider->setValue(position);
             timeLabel->setText(formatTime(position) + " / " + formatTime(player->duration()));
+
+            double currSec = position/1000.0;
+            for(int i=0; i<segments.size(); i++){
+                if(currSec >= segments[i].start_sec && currSec < segments[i].end_sec){
+                    sidebar->setCurrentRow(i);
+                    break;
+                }
+            }  
         }
     });
 
