@@ -6,11 +6,25 @@ set(CMAKE_AUTOMOC ON)
 
 find_package(Qt6 REQUIRED COMPONENTS Widgets Multimedia MultimediaWidgets)
 
-add_executable(Media_Player WIN32
-    src/main.cpp
-    src/TimelineBar.cpp
-    include/TimelineBar.h
-)
+if(WIN32)
+    add_executable(Media_Player WIN32
+        src/main.cpp
+        src/TimelineBar.cpp
+        include/TimelineBar.h
+    )
+elseif(APPLE)
+    add_executable(Media_Player MACOSX_BUNDLE
+        src/main.cpp
+        src/TimelineBar.cpp
+        include/TimelineBar.h
+    )
+else()
+    add_executable(Media_Player
+        src/main.cpp
+        src/TimelineBar.cpp
+        include/TimelineBar.h
+    )
+endif()
 
 target_include_directories(Media_Player PRIVATE include)
 
