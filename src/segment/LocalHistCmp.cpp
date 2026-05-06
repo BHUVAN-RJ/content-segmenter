@@ -12,9 +12,6 @@ extern "C"
 
 using namespace std;
 
-constexpr double SEGMENT_THRESHOLD = 5;
-constexpr double CATEGORY_THRESHOLD = 2;
-
 string to_string(Category category)
 {
   switch (category)
@@ -30,7 +27,13 @@ string to_string(Category category)
   }
 }
 
-LocalHistCmp::LocalHistCmp(int width, int height, AVPixelFormat src_format, AVRational time_base) : time_base(time_base)
+LocalHistCmp::LocalHistCmp(int width,
+                           int height,
+                           AVPixelFormat src_format,
+                           AVRational time_base,
+                           double s_threshold,
+                           double c_threshold,
+                           bool debug) : time_base(time_base), s_threshold(s_threshold), c_threshold(c_threshold), debug(debug)
 {
   sws_context = sws_getContext(width,
                                height,
@@ -83,7 +86,7 @@ void LocalHistCmp::process_frame(AVFrame *frame)
 
   av_frame_free(&gbr_frame);
 
-  if (frames == 0 || chi_squared_test(prev_hists, hists, SEGMENT_THRESHOLD))
+  if (frames == 0 || chi_squared_test(prev_hists, hists, s_threshold))
   {
     if (frames == 0 || frame->pts - segment_data.back().start_pts > 1. * time_base.den / time_base.num)
     {
@@ -91,7 +94,10 @@ void LocalHistCmp::process_frame(AVFrame *frame)
     }
     segment_data.back().start_pts = frame->pts;
 
-    cout << "Frame: " << frames << ", time (s): " << 1. * frame->pts * time_base.num / time_base.den << endl;
+    if (debug)
+    {
+      cout << "Frame: " << frames << ", time (s): " << 1. * frame->pts * time_base.num / time_base.den << endl;
+    }
   }
 
   for (int i = 0; i < BLOCKS_PER_DIM * BLOCKS_PER_DIM; i++)
@@ -122,13 +128,18 @@ vector<Segment> LocalHistCmp::finish_segmentation()
     segments.emplace_back();
     segments.back().start_seconds = llround(1. * sd.start_pts * time_base.num / time_base.den);
     calculate_hist_avgs(sd.frames, sd.hist_sums, segment_hist_avgs);
-    if (!chi_squared_test(overall_hist_avgs, segment_hist_avgs, CATEGORY_THRESHOLD))
+    if (!chi_squared_test(overall_hist_avgs, segment_hist_avgs, c_threshold))
     {
       segments.back().category = Category::CONTENT;
     }
     else
     {
       segments.back().category = Category::NON_CONTENT;
+    }
+
+    if (debug)
+    {
+      cout << "Category: " << to_string(segments.back().category) << endl;
     }
   }
 
@@ -157,6 +168,11 @@ bool LocalHistCmp::chi_squared_test(unsigned long long e[BLOCKS_PER_DIM * BLOCKS
     }
   }
   score /= sws_context->dst_w * sws_context->dst_h;
+
+  if (debug)
+  {
+    cout << "Score: " << score << endl;
+  }
 
   return score > threshold;
 }

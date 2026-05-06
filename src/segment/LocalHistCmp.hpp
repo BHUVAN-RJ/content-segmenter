@@ -11,7 +11,7 @@ extern "C"
 
 using namespace std;
 
-constexpr int BLOCKS_PER_DIM = 4;
+constexpr int BLOCKS_PER_DIM = 8;
 
 enum class Category
 {
@@ -37,7 +37,13 @@ struct SegmentData
 class LocalHistCmp
 {
 public:
-  LocalHistCmp(int width, int height, AVPixelFormat src_format, AVRational time_base);
+  LocalHistCmp(int width,
+               int height,
+               AVPixelFormat src_format,
+               AVRational time_base,
+               double s_threshold,
+               double c_threshold,
+               bool debug);
 
   ~LocalHistCmp();
 
@@ -51,6 +57,9 @@ private:
   unsigned long long hist_sums[BLOCKS_PER_DIM * BLOCKS_PER_DIM][3][256]{};
   int frames = 0;
   vector<SegmentData> segment_data;
+  double s_threshold;
+  double c_threshold;
+  bool debug;
 
   bool chi_squared_test(unsigned long long e[BLOCKS_PER_DIM * BLOCKS_PER_DIM][3][256],
                         unsigned long long o[BLOCKS_PER_DIM * BLOCKS_PER_DIM][3][256],

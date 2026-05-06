@@ -31,7 +31,29 @@ int main(int argc, char *argv[])
   AVPacket *packet = av_packet_alloc();
   AVFrame *frame = av_frame_alloc();
 
-  LocalHistCmp local_hist_cmp(codec_context->width, codec_context->height, codec_context->pix_fmt, video_stream->time_base);
+  double s_threshold = 5;
+  double c_threshold = 2;
+  bool debug = false;
+  if (argc > 2)
+  {
+    s_threshold = stod(argv[2]);
+  }
+  if (argc > 3)
+  {
+    c_threshold = stod(argv[3]);
+  }
+  if (argc > 4)
+  {
+    debug = stoi(argv[4]);
+  }
+
+  LocalHistCmp local_hist_cmp(codec_context->width,
+                              codec_context->height,
+                              codec_context->pix_fmt,
+                              video_stream->time_base,
+                              s_threshold,
+                              c_threshold,
+                              debug);
 
   while (av_read_frame(format_context, packet) == 0)
   {
