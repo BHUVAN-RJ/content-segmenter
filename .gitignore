@@ -25,5 +25,9 @@ video_info/pred/
 # Generated .seg files
 *.seg
 
+# Malhar Qt player build artifacts
+build/
+reference_material/
+
 # macOS
 .DS_Store
