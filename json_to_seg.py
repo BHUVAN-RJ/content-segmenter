@@ -1,40 +1,11 @@
-"""Convert a fused-pred JSON back to the .seg text format consumed by Malhar's
-Qt player.
-
-Inverse of seg_to_json.py. The JSON input is the unified pred schema:
-  {
-    "video_filename": "test_001.mp4",
-    "duration_seconds": 1458.0,
-    "segments": [{"start": 0.0, "end": 15.0, "label": "non_content"}, ...]
-  }
-
-The .seg output mirrors what Justin's segmenter writes (and what
-include/SegLoader.h on the malhar branch parses):
-  {
-    name: "test_001.mp4",
-    duration_seconds: 1458,
-    width: 0,
-    height: 0,
-    segments: [
-      { start_seconds: 0    category: NON_CONTENT },
-      { start_seconds: 15   category: CONTENT },
-      ...
-    ]
-  }
-
-Width/height aren't read by the player but Justin emits them, so we keep the
-fields present (zeros are fine) for format parity.
-"""
 
 import argparse
 import json
-
 
 def label_to_category(label_value):
     if label_value == "content":
         return "CONTENT"
     return "NON_CONTENT"
-
 
 def write_seg_file(pred_payload, output_seg_path, video_width=0, video_height=0):
     video_filename = pred_payload["video_filename"]
@@ -64,7 +35,6 @@ def write_seg_file(pred_payload, output_seg_path, video_width=0, video_height=0)
         seg_file_handle.write("  ]\n")
         seg_file_handle.write("}\n")
 
-
 def main():
     parser = argparse.ArgumentParser(
         description="Convert fused pred JSON to .seg for the Qt player."
@@ -84,7 +54,6 @@ def main():
         video_width=parsed_args.width,
         video_height=parsed_args.height,
     )
-
 
 if __name__ == "__main__":
     main()

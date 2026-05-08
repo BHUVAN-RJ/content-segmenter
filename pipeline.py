@@ -1,17 +1,3 @@
-"""End-to-end audio segmentation pipeline.
-
-MP4 in, JSON segmentation out. See spec.md Sections 5-9.
-
-Known limitations (v1):
-  - No transcript analysis: misses sponsor reads embedded in host speech.
-  - Heuristic music/speech: misclassifies acapella, spoken-word, podcasts
-    with bed music.
-  - MFCC discontinuity assumes ads acoustically differ from content; fails
-    when ads happen to match content style.
-  - 1-second window granularity: cannot reliably detect non-content shorter
-    than ~3 seconds.
-  - No overlap between windows: boundary precision limited to ±1s.
-"""
 
 import argparse
 import json
@@ -24,13 +10,11 @@ import soundfile
 
 from features import extract_features
 
-
 def derive_wav_path(input_mp4_path: str) -> str:
     directory = os.path.dirname(input_mp4_path)
     base_name = os.path.basename(input_mp4_path)
     stem, _ext = os.path.splitext(base_name)
     return os.path.join(directory, stem + ".wav")
-
 
 def cached_wav_is_valid(wav_path: str) -> bool:
     if not os.path.exists(wav_path):
@@ -40,7 +24,6 @@ def cached_wav_is_valid(wav_path: str) -> bool:
     except Exception:
         return False
     return info.samplerate == 16000 and info.channels == 1
-
 
 def extract_audio_to_wav(input_mp4_path: str, wav_path: str) -> None:
     ffmpeg_command = [
@@ -57,7 +40,6 @@ def extract_audio_to_wav(input_mp4_path: str, wav_path: str) -> None:
         print(f"ffmpeg failed:\n{result.stderr}", file=sys.stderr)
         sys.exit(1)
 
-
 def ensure_wav_exists(input_mp4_path: str) -> str:
     wav_path = derive_wav_path(input_mp4_path)
 
@@ -70,7 +52,6 @@ def ensure_wav_exists(input_mp4_path: str) -> str:
 
     extract_audio_to_wav(input_mp4_path, wav_path)
     return wav_path
-
 
 def compute_silence_score(rms_per_window: np.ndarray) -> np.ndarray:
     num_windows = len(rms_per_window)
@@ -103,7 +84,6 @@ def compute_silence_score(rms_per_window: np.ndarray) -> np.ndarray:
 
     return silence_score
 
-
 def in_band(value: float, lo: float, hi: float) -> float:
     band_width = hi - lo
     if lo <= value <= hi:
@@ -112,7 +92,6 @@ def in_band(value: float, lo: float, hi: float) -> float:
     if value < lo:
         return max(0.0, 1.0 - (lo - value) / falloff_margin)
     return max(0.0, 1.0 - (value - hi) / falloff_margin)
-
 
 def compute_music_score(
     zcr_per_window: np.ndarray,
@@ -136,12 +115,10 @@ def compute_music_score(
 
     return music_score
 
-
 DISCONTINUITY_THRESHOLD = float(os.environ.get("DISCONTINUITY_THRESHOLD", "0.6"))
 CLUSTER_DEDUP_RADIUS_SECONDS = float(
     os.environ.get("CLUSTER_DEDUP_RADIUS_SECONDS", "2.0")
 )
-
 
 def compute_mfcc_discontinuities(mfcc_per_window: np.ndarray) -> list:
     num_windows = mfcc_per_window.shape[0]
@@ -168,7 +145,6 @@ def compute_mfcc_discontinuities(mfcc_per_window: np.ndarray) -> list:
             )
     return discontinuity_events
 
-
 def median_filter_1d(values: np.ndarray, kernel_size: int) -> np.ndarray:
     half = kernel_size // 2
     n = len(values)
@@ -178,7 +154,6 @@ def median_filter_1d(values: np.ndarray, kernel_size: int) -> np.ndarray:
         window_end = min(n, i + half + 1)
         output[i] = float(np.median(values[window_start:window_end]))
     return output
-
 
 def consolidate_boundary_candidates(
     discontinuity_events: list,
@@ -209,7 +184,6 @@ def consolidate_boundary_candidates(
 
     all_boundary_times = [0.0] + sorted(kept_discontinuity_times) + [duration_seconds]
     return all_boundary_times
-
 
 def label_segments_from_boundaries(
     boundary_times: list,
@@ -244,7 +218,6 @@ def label_segments_from_boundaries(
 
     return segments
 
-
 def merge_adjacent_same_label(segments: list) -> list:
     if not segments:
         return []
@@ -269,7 +242,6 @@ def merge_adjacent_same_label(segments: list) -> list:
         else:
             merged.append(dict(current_segment))
     return merged
-
 
 def enforce_minimum_segment_length(
     segments: list,
@@ -329,7 +301,6 @@ def enforce_minimum_segment_length(
 
     return output_segments
 
-
 def build_segments(
     silence_score: np.ndarray,
     music_score: np.ndarray,
@@ -358,7 +329,6 @@ def build_segments(
             "label": segment["label"],
         })
     return final_segments
-
 
 def run_pipeline(input_mp4_path: str, output_json_path: str) -> None:
     wav_path = ensure_wav_exists(input_mp4_path)
@@ -405,7 +375,6 @@ def run_pipeline(input_mp4_path: str, output_json_path: str) -> None:
         file=sys.stderr,
     )
 
-
 def main() -> None:
     parser = argparse.ArgumentParser(
         description="Audio-based content/non-content video segmentation."
@@ -417,7 +386,6 @@ def main() -> None:
     args = parser.parse_args()
 
     run_pipeline(args.input_mp4, args.output)
-
 
 if __name__ == "__main__":
     main()

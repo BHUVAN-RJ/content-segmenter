@@ -1,17 +1,3 @@
-"""v2 audio segmentation pipeline using long-horizon SSM novelty.
-
-MP4 in, JSON segmentation out. Same CLI contract and JSON schema as
-pipeline.py (v1), so compare.py runs unchanged. See spec.md Section 16.
-
-Design intent (§16.1): v1's MFCC discontinuity detector fires on every
-brief acoustic event (applause, music swell, shot cut). v2 replaces it
-with a Foote self-similarity novelty curve over a ~30s look-back/look-
-ahead window, so transient intra-content bursts wash out and only
-multi-minute acoustic regime changes survive. Region labels come from
-2-means on per-region centroids: the cluster with greater total duration
-is declared 'content'. Recall-first by design — the downstream video
-pipeline filters false positives.
-"""
 
 import argparse
 import json
@@ -28,7 +14,6 @@ from pipeline import (
     merge_adjacent_same_label,
 )
 
-
 KERNEL_HALF_SECONDS = int(float(os.environ.get("KERNEL_HALF_SECONDS", "30")))
 KERNEL_HALF_SECONDS_MULTI = os.environ.get("KERNEL_HALF_SECONDS_MULTI", "60,90")
 NOVELTY_THRESHOLD = float(os.environ.get("NOVELTY_THRESHOLD", "0.3"))
@@ -38,7 +23,6 @@ MINIMUM_SEGMENT_SECONDS = float(os.environ.get("MINIMUM_SEGMENT_SECONDS", "3"))
 
 LABEL_N_CLUSTERS = int(float(os.environ.get("LABEL_N_CLUSTERS", "3")))
 CONTENT_CLUSTER_COUNT = int(float(os.environ.get("CONTENT_CLUSTER_COUNT", "1")))
-
 
 def build_feature_matrix(features: dict) -> np.ndarray:
     mfcc_per_window = features["mfcc"]
@@ -56,13 +40,11 @@ def build_feature_matrix(features: dict) -> np.ndarray:
     feature_matrix_normalized = (feature_matrix - column_means) / (column_stds + 1e-8)
     return feature_matrix_normalized
 
-
 def build_self_similarity_matrix(feature_matrix_normalized: np.ndarray) -> np.ndarray:
     row_norms = np.linalg.norm(feature_matrix_normalized, axis=1, keepdims=True)
     feature_matrix_unit = feature_matrix_normalized / (row_norms + 1e-8)
     similarity_matrix = feature_matrix_unit @ feature_matrix_unit.T
     return similarity_matrix.astype(np.float32)
-
 
 def build_checkerboard_kernel(half_size_K: int, gaussian_sigma: float) -> np.ndarray:
     full_size = 2 * half_size_K
@@ -79,7 +61,6 @@ def build_checkerboard_kernel(half_size_K: int, gaussian_sigma: float) -> np.nda
 
     kernel = sign_matrix * gaussian_taper
     return kernel
-
 
 def compute_novelty_curve(
     similarity_matrix: np.ndarray,
@@ -103,7 +84,6 @@ def compute_novelty_curve(
 
     return novelty_curve
 
-
 def smooth_and_normalize_novelty(novelty_curve: np.ndarray) -> np.ndarray:
     smoothing_kernel = np.ones(5, dtype=np.float32) / 5.0
     novelty_smoothed = np.convolve(novelty_curve, smoothing_kernel, mode="same")
@@ -114,7 +94,6 @@ def smooth_and_normalize_novelty(novelty_curve: np.ndarray) -> np.ndarray:
 
     novelty_normalized = np.clip(novelty_smoothed / robust_max, 0.0, 1.0)
     return novelty_normalized
-
 
 def find_boundary_candidates(
     novelty_normalized: np.ndarray,
@@ -159,7 +138,6 @@ def find_boundary_candidates(
     )
     return all_boundary_times
 
-
 def compute_region_centroids(
     boundary_times: list,
     feature_matrix_normalized: np.ndarray,
@@ -190,7 +168,6 @@ def compute_region_centroids(
         region_ranges.append((region_start_sec, region_end_sec))
 
     return np.array(region_centroids, dtype=np.float32), region_ranges
-
 
 def label_regions_by_clustering(
     region_centroids: np.ndarray,
@@ -266,7 +243,6 @@ def label_regions_by_clustering(
 
     return segments
 
-
 def parse_multi_k_setting() -> list:
     if not KERNEL_HALF_SECONDS_MULTI.strip():
         return []
@@ -277,7 +253,6 @@ def parse_multi_k_setting() -> list:
         if cleaned_value:
             parsed_k_values.append(int(float(cleaned_value)))
     return parsed_k_values
-
 
 def compute_aggregated_novelty(
     similarity_matrix: np.ndarray,
@@ -290,7 +265,6 @@ def compute_aggregated_novelty(
         single_scale_normalized = smooth_and_normalize_novelty(single_scale_novelty)
         aggregated_curve = np.maximum(aggregated_curve, single_scale_normalized)
     return aggregated_curve
-
 
 def build_segments(
     feature_matrix_normalized: np.ndarray,
@@ -331,7 +305,6 @@ def build_segments(
             }
         )
     return final_segments
-
 
 def run_pipeline(input_mp4_path: str, output_json_path: str) -> None:
     wav_path = ensure_wav_exists(input_mp4_path)
@@ -379,7 +352,6 @@ def run_pipeline(input_mp4_path: str, output_json_path: str) -> None:
         file=sys.stderr,
     )
 
-
 def main() -> None:
     parser = argparse.ArgumentParser(
         description="v2 audio segmentation via SSM novelty (spec §16)."
@@ -391,7 +363,6 @@ def main() -> None:
     args = parser.parse_args()
 
     run_pipeline(args.input_mp4, args.output)
-
 
 if __name__ == "__main__":
     main()

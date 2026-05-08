@@ -11,7 +11,10 @@ namespace SegLoader {
 
 inline std::vector<Segment> load(const QString& videoPath){
     QFileInfo info(videoPath);
-    QString segPath = info.dir().filePath(info.completeBaseName()+".seg");
+    // Prefer merged/fused result; fall back to raw <stem>.seg if not present.
+    QString mergedSegPath = info.dir().filePath(info.completeBaseName()+"_merged_final.seg");
+    QString rawSegPath = info.dir().filePath(info.completeBaseName()+".seg");
+    QString segPath = QFile::exists(mergedSegPath) ? mergedSegPath : rawSegPath;
 
     if(!QFile::exists(segPath)){
         return {};

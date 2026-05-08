@@ -1,14 +1,8 @@
-"""Compare a prediction JSON against a ground-truth JSON.
-
-Prints confusion matrix, IoU, segment counts, boundary F1, and a text
-timeline visualization. See spec.md Section 10.
-"""
 
 import argparse
 import json
 import sys
 from math import floor
-
 
 def normalize_truth_segments(truth_payload: dict) -> tuple:
     timeline_segments = truth_payload["timeline_segments"]
@@ -24,7 +18,8 @@ def normalize_truth_segments(truth_payload: dict) -> tuple:
     binary_segments = []
     for segment_index, raw_segment in enumerate(timeline_segments):
         raw_type = raw_segment["type"]
-        if raw_type == "ad":
+        non_content_types = {"ad", "intro", "outro", "self_promotion", "filler"}
+        if raw_type in non_content_types:
             mapped_label = "non_content"
         elif raw_type == "video_content":
             mapped_label = "content"
@@ -53,14 +48,12 @@ def normalize_truth_segments(truth_payload: dict) -> tuple:
     truth_duration_seconds = binary_segments[-1]["end"]
     return binary_segments, truth_duration_seconds
 
-
 def label_at_time(segments: list, time_seconds: float, fallback_label: str) -> str:
     for segment in segments:
         within_segment = segment["start"] <= time_seconds < segment["end"]
         if within_segment:
             return segment["label"]
     return fallback_label
-
 
 def collect_per_second_labels(
     truth_segments: list,
@@ -82,7 +75,6 @@ def collect_per_second_labels(
         prediction_labels_per_second.append(prediction_label)
 
     return truth_labels_per_second, prediction_labels_per_second
-
 
 def compute_confusion_counts(
     truth_labels: list, prediction_labels: list, positive_label: str
@@ -112,19 +104,16 @@ def compute_confusion_counts(
         "FN": false_negative,
     }
 
-
 def safe_divide(numerator: float, denominator: float) -> float:
     if denominator == 0:
         return 0.0
     return numerator / denominator
-
 
 def precision_recall_f1(true_positive: int, false_positive: int, false_negative: int) -> tuple:
     precision = safe_divide(true_positive, true_positive + false_positive)
     recall = safe_divide(true_positive, true_positive + false_negative)
     f1 = safe_divide(2 * precision * recall, precision + recall)
     return precision, recall, f1
-
 
 def compute_iou_for_label(
     truth_labels: list, prediction_labels: list, target_label: str
@@ -141,7 +130,6 @@ def compute_iou_for_label(
             union_seconds += 1
     return safe_divide(intersection_seconds, union_seconds)
 
-
 def extract_internal_boundaries(segments: list) -> list:
     if len(segments) <= 1:
         return []
@@ -149,7 +137,6 @@ def extract_internal_boundaries(segments: list) -> list:
     for segment_index in range(len(segments) - 1):
         boundary_times.append(float(segments[segment_index]["end"]))
     return boundary_times
-
 
 def compute_boundary_f1(
     truth_boundaries: list,
@@ -192,7 +179,6 @@ def compute_boundary_f1(
     )
     return precision, recall, f1
 
-
 def render_text_timeline(
     truth_labels: list, prediction_labels: list, total_columns: int = 80
 ) -> tuple:
@@ -225,10 +211,8 @@ def render_text_timeline(
 
     return "".join(truth_row_chars), "".join(prediction_row_chars), seconds_per_column
 
-
 def count_non_content_segments(segments: list) -> int:
     return sum(1 for segment in segments if segment["label"] == "non_content")
-
 
 def run_comparison(prediction_json_path: str, truth_json_path: str) -> None:
     with open(prediction_json_path, "r") as prediction_file:
@@ -305,7 +289,6 @@ def run_comparison(prediction_json_path: str, truth_json_path: str) -> None:
     print(f"  TRUTH: {truth_row}")
     print(f"   PRED: {prediction_row}")
 
-
 def main() -> None:
     parser = argparse.ArgumentParser(
         description="Compare a prediction JSON against a truth JSON."
@@ -319,7 +302,6 @@ def main() -> None:
     except ValueError as validation_error:
         print(f"Error: {validation_error}", file=sys.stderr)
         sys.exit(1)
-
 
 if __name__ == "__main__":
     main()

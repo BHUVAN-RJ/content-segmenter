@@ -1,13 +1,3 @@
-"""Tuning harness for pipeline_ssm.py: grid over (NOVELTY_THRESHOLD,
-KERNEL_HALF_SECONDS) across all 5 test videos and print per-video and
-aggregate metrics.
-
-v2 is a recall-first proposer (spec §16.10), so the report leads with
-non-content recall and IoU rather than F1. Per-video breakdown is shown
-because the v2 acceptance criteria are per-video minima, not just means.
-
-Not part of the deliverable.
-"""
 
 import json
 import os
@@ -15,11 +5,9 @@ import re
 import subprocess
 import sys
 
-
 VIDEO_IDS = ["test_001", "test_002", "test_003", "test_004", "test_005"]
 
 PYTHON_INTERPRETER = sys.executable
-
 
 def run_pipeline_for_video(video_id: str, env_overrides: dict) -> str:
     input_mp4 = f"videos/{video_id}.mp4"
@@ -38,7 +26,6 @@ def run_pipeline_for_video(video_id: str, env_overrides: dict) -> str:
         print(completed.stderr, file=sys.stderr)
         raise RuntimeError(f"pipeline_ssm failed on {video_id}")
     return output_json
-
 
 def parse_compare_output(compare_stdout: str) -> dict:
     metrics = {}
@@ -71,7 +58,6 @@ def parse_compare_output(compare_stdout: str) -> dict:
 
     return metrics
 
-
 def run_compare_for_video(video_id: str, prediction_path: str) -> dict:
     truth_path = f"video_info/ground/{video_id}.json"
     completed = subprocess.run(
@@ -90,7 +76,6 @@ def run_compare_for_video(video_id: str, prediction_path: str) -> dict:
         prediction_payload = json.load(prediction_file)
     metrics["pred_segment_count"] = len(prediction_payload["segments"])
     return metrics
-
 
 def evaluate_knob_combination(
     novelty_threshold: float,
@@ -141,7 +126,6 @@ def evaluate_knob_combination(
         "per_video": per_video_metrics,
     }
 
-
 def print_per_video_breakdown(aggregate: dict) -> None:
     print(
         f"   {'video':<10} "
@@ -156,7 +140,6 @@ def print_per_video_breakdown(aggregate: dict) -> None:
             f"{video_metrics.get('per_second_f1', 0.0):>6.3f} "
             f"{video_metrics.get('pred_segment_count', 0):>5d}"
         )
-
 
 def main() -> None:
     knob_grid = [
@@ -250,7 +233,6 @@ def main() -> None:
         f"-> recall={best_by_recall_and_iou['mean_recall']:.3f}, "
         f"IoU={best_by_recall_and_iou['mean_iou']:.3f}"
     )
-
 
 if __name__ == "__main__":
     main()

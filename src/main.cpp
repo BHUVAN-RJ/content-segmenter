@@ -8,6 +8,7 @@
 #include <QVBoxLayout>
 #include <QHBoxLayout>
 #include <QFileDialog>
+#include <QDir>
 #include <QAudioOutput>
 #include <QTimer>
 #include <vector>
@@ -110,10 +111,12 @@ int main(int argc, char* argv[]){
     QPushButton* openFileButton = new QPushButton("Open File");
     QObject::connect(openFileButton, &QPushButton::clicked, [&](){
         QString filePath = QFileDialog::getOpenFileName(
-            &window,
+            nullptr,
             "Open Video",
-            "",
-            "Video Files (*.mp4 *.mkv *.avi)"
+            QDir::homePath(),
+            "Video Files (*.mp4 *.mkv *.avi)",
+            nullptr,
+            QFileDialog::DontUseNativeDialog
         );
         if (!filePath.isEmpty()){
             player->setSource(QUrl::fromLocalFile(filePath)); 

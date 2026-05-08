@@ -10,12 +10,12 @@
 #
 # Stages and intermediate artifacts (written to output_dir, default
 # video_info/pred/<stem>/):
-#   1. Justin video segmenter         -> <stem>.seg            (next to video)
+#   1. Justin video segmenter         -> <stem>.seg                  (next to video, raw video pred)
 #   2. seg_to_json.py                  -> justin.json
 #   3. pipeline.py (audio v1)          -> audio_v1.json
 #   4. pipeline_ssm.py (audio SSM)     -> audio_ssm.json
 #   5. fuse_smart.py (3-way fuse)      -> fused.json
-#   6. json_to_seg.py                  -> <stem>.seg            (overwrites #1, this is what player reads)
+#   6. json_to_seg.py                  -> <stem>_merged_final.seg     (next to video, merged result the player loads)
 
 set -euo pipefail
 
@@ -57,7 +57,7 @@ JUSTIN_PRED_JSON_PATH="$INTERMEDIATE_DIR/justin.json"
 AUDIO_V1_JSON_PATH="$INTERMEDIATE_DIR/audio_v1.json"
 AUDIO_SSM_JSON_PATH="$INTERMEDIATE_DIR/audio_ssm.json"
 FUSED_JSON_PATH="$INTERMEDIATE_DIR/fused.json"
-FINAL_SEG_PATH="$VIDEO_DIR/$VIDEO_STEM.seg"
+FINAL_SEG_PATH="$VIDEO_DIR/${VIDEO_STEM}_merged_final.seg"
 
 echo "[1/6] Running Justin video segmenter on $ABSOLUTE_VIDEO_PATH" >&2
 "$JUSTIN_BINARY_PATH" "$ABSOLUTE_VIDEO_PATH"
@@ -73,7 +73,7 @@ echo "[4/6] Running audio pipeline SSM" >&2
 
 echo "[5/6] Fusing predictions" >&2
 "$PYTHON_BIN" "$REPO_ROOT_DIR/fuse_smart.py" \
-  --detector "$JUSTIN_PRED_JSON_PATH" \
+  --video "$JUSTIN_PRED_JSON_PATH" \
   --detector "$AUDIO_V1_JSON_PATH" \
   --detector "$AUDIO_SSM_JSON_PATH" \
   --output "$FUSED_JSON_PATH"

@@ -1,17 +1,10 @@
-"""Audio feature extraction.
-
-Loads a 16 kHz mono WAV and reduces librosa's default-frame-rate features
-to one value per 1-second window via simple mean pooling.
-"""
 
 import sys
 
 import numpy as np
 import librosa
 
-
 DEFAULT_HOP_LENGTH = 512
-
 
 def _mean_pool_per_window(per_frame_values, frames_per_window, num_windows):
     is_two_dimensional = per_frame_values.ndim == 2
@@ -36,7 +29,6 @@ def _mean_pool_per_window(per_frame_values, frames_per_window, num_windows):
             pooled[window_index] = window_mean
 
     return pooled
-
 
 def extract_features(wav_path: str, window_sec: float = 1.0) -> dict:
     samples, sample_rate = librosa.load(wav_path, sr=16000, mono=True)
@@ -87,7 +79,6 @@ def extract_features(wav_path: str, window_sec: float = 1.0) -> dict:
         "mfcc": mfcc_per_window,
     }
 
-
 def _smoke_test(wav_path):
     features = extract_features(wav_path)
     print(f"sample_rate={features['sample_rate']}")
@@ -98,7 +89,6 @@ def _smoke_test(wav_path):
     print(f"spectral_flatness shape={features['spectral_flatness'].shape}")
     print(f"zcr shape={features['zcr'].shape}")
     print(f"mfcc shape={features['mfcc'].shape}")
-
 
 if __name__ == "__main__":
     if len(sys.argv) != 2:

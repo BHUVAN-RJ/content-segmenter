@@ -1,9 +1,3 @@
-"""Tuning harness: run pipeline.py + compare.py across all 5 test videos
-for each (DISCONTINUITY_THRESHOLD, CLUSTER_DEDUP_RADIUS_SECONDS) combo and
-print aggregate metrics.
-
-Not part of the deliverable — internal tool for picking knobs.
-"""
 
 import json
 import os
@@ -11,9 +5,7 @@ import re
 import subprocess
 import sys
 
-
 VIDEO_IDS = ["test_001", "test_002", "test_003", "test_004", "test_005"]
-
 
 def run_pipeline_for_video(video_id: str, env_overrides: dict) -> str:
     input_mp4 = f"videos/{video_id}.mp4"
@@ -32,7 +24,6 @@ def run_pipeline_for_video(video_id: str, env_overrides: dict) -> str:
         print(completed.stderr, file=sys.stderr)
         raise RuntimeError(f"pipeline failed on {video_id}")
     return output_json
-
 
 def parse_compare_output(compare_stdout: str) -> dict:
     metrics = {}
@@ -65,7 +56,6 @@ def parse_compare_output(compare_stdout: str) -> dict:
 
     return metrics
 
-
 def run_compare_for_video(video_id: str, prediction_path: str) -> dict:
     truth_path = f"video_info/ground/{video_id}.json"
     completed = subprocess.run(
@@ -84,7 +74,6 @@ def run_compare_for_video(video_id: str, prediction_path: str) -> dict:
         prediction_payload = json.load(prediction_file)
     metrics["pred_segment_count"] = len(prediction_payload["segments"])
     return metrics
-
 
 def evaluate_knob_combination(threshold: float, dedup_radius: float) -> dict:
     env_overrides = {
@@ -115,7 +104,6 @@ def evaluate_knob_combination(threshold: float, dedup_radius: float) -> dict:
         "mean_pred_segments": mean_of("pred_segment_count"),
         "per_video": per_video_metrics,
     }
-
 
 def main() -> None:
     knob_grid = [
@@ -169,7 +157,6 @@ def main() -> None:
         f"-> bnd_F1={best_by_combined['mean_boundary_f1']:.3f}, "
         f"IoU={best_by_combined['mean_iou']:.3f}"
     )
-
 
 if __name__ == "__main__":
     main()

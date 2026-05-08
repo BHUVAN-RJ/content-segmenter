@@ -1,27 +1,8 @@
-"""Convert a .seg file (Justin's video pipeline output) to the unified pred JSON
-schema used by audio pipelines and compare.py.
-
-.seg format example:
-  {
-    name: "test_001.mp4",
-    duration_seconds: 1458,
-    width: 640, height: 360,
-    segments: [
-      { start_seconds: 0   category: NON_CONTENT },
-      { start_seconds: 15  category: CONTENT },
-      ...
-      { start_seconds: 1458 category: NON_CONTENT }   # EOF sentinel
-    ]
-  }
-
-Note: bare identifiers as values, no commas between fields — not real JSON, parsed by hand.
-"""
 
 import argparse
 import json
 import os
 import re
-
 
 def parse_seg_file(seg_file_path):
     with open(seg_file_path, "r") as seg_file_handle:
@@ -47,7 +28,6 @@ def parse_seg_file(seg_file_path):
         "raw_entries": raw_entries,
     }
 
-
 def build_unified_segments(parsed_seg):
     raw_entries = parsed_seg["raw_entries"]
     duration_seconds = parsed_seg["duration_seconds"]
@@ -55,7 +35,6 @@ def build_unified_segments(parsed_seg):
     if not raw_entries:
         return []
 
-    # Drop trailing EOF sentinel: an entry whose start equals the video duration
     last_entry = raw_entries[-1]
     if last_entry["start_seconds"] >= duration_seconds:
         raw_entries = raw_entries[:-1]
@@ -79,8 +58,6 @@ def build_unified_segments(parsed_seg):
             "label": label_lower,
         })
 
-    # Merge adjacent same-label segments (Justin's algorithm can emit two adjacent
-    # NON_CONTENT segments when boundaries fire close together).
     merged_segments = []
     for segment in unified_segments:
         if merged_segments and merged_segments[-1]["label"] == segment["label"]:
@@ -89,18 +66,26 @@ def build_unified_segments(parsed_seg):
             merged_segments.append(dict(segment))
     return merged_segments
 
+def collect_raw_cut_boundaries(parsed_seg):
+    raw_entries = parsed_seg["raw_entries"]
+    duration_seconds = parsed_seg["duration_seconds"]
+    boundary_set = {0, int(round(duration_seconds))}
+    for entry in raw_entries:
+        boundary_set.add(int(entry["start_seconds"]))
+    return sorted(boundary_set)
 
 def convert_seg_to_pred_json(seg_file_path, output_json_path):
     parsed_seg = parse_seg_file(seg_file_path)
     unified_segments = build_unified_segments(parsed_seg)
+    raw_cut_boundaries = collect_raw_cut_boundaries(parsed_seg)
     pred_payload = {
         "video_filename": parsed_seg["video_filename"],
         "duration_seconds": parsed_seg["duration_seconds"],
         "segments": unified_segments,
+        "cut_boundaries": raw_cut_boundaries,
     }
     with open(output_json_path, "w") as output_handle:
         json.dump(pred_payload, output_handle, indent=2)
-
 
 def main():
     parser = argparse.ArgumentParser()
@@ -108,7 +93,6 @@ def main():
     parser.add_argument("--output", required=True)
     parsed_args = parser.parse_args()
     convert_seg_to_pred_json(parsed_args.seg_file_path, parsed_args.output)
-
 
 if __name__ == "__main__":
     main()
